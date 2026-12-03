@@ -1,0 +1,26 @@
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),assert=require('node:assert/strict');
+const box={URL,AbortSignal,location:{href:'https://chatgpt.com/c/test'},marked:require('../vendor/marked.umd.js')};
+vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../history.js'),'utf8'),box);
+const history=box.ChatArchiveHistory;
+const data={id:'test',title:'Une longue conversation',current_node:'m1799',mapping:{root:{id:'root',parent:null,message:{author:{role:'system'},content:{parts:['Secret système']}}}}};
+for(let i=0;i<1800;i++)data.mapping['m'+i]={id:'m'+i,parent:i?'m'+(i-1):'root',message:{id:'m'+i,author:{role:i%2?'assistant':'user'},content:{content_type:'text',parts:['Texte intégral du message '+i]}}};
+data.mapping.alternative={id:'alternative',parent:'m10',message:{id:'alternative',author:{role:'assistant'},content:{parts:['Réponse alternative à exclure']}}};
+const parsed=history.parseConversation(data,'test');
+assert.equal(parsed.complete,true);assert.equal(parsed.records.length,1800);
+assert.equal(parsed.records[0].parts[0].text,'Texte intégral du message 0');assert.equal(parsed.records.at(-1).parts[0].text,'Texte intégral du message 1799');
+assert(!parsed.records.some(r=>r.key==='api:alternative'));
+assert.throws(()=>history.parseConversation(data,'autre'),/correspond/);
+const missing=JSON.parse(JSON.stringify(data));delete missing.mapping.root;assert.equal(history.parseConversation(missing).complete,false);
+const cycle=JSON.parse(JSON.stringify(data));cycle.mapping.root.parent='m1799';assert.throws(()=>history.parseConversation(cycle),/Cycle/);
+const multimodal=history.partsOf({content:{parts:['Une photo',{content_type:'image_asset_pointer',asset_pointer:'file-service://file-photo'}]},metadata:{attachments:[{id:'file-photo',name:'Photo.jpg',mime_type:'image/jpeg'},{id:'file-doc',name:'Journal.pdf',mime_type:'application/pdf'}]}});
+assert.equal(multimodal.filter(p=>p.type==='image').length,1);assert.equal(multimodal.filter(p=>p.type==='attachment').length,1);
+const html=history.renderRecord({parts:[{type:'text',text:'# Titre\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n```js\nconst x = "<tag>";\n```\n\n<script>alert(1)</script>\n\n[piège](javascript:alert(1))\n\n![Photo](https://example.org/photo.jpg)'}]});
+assert(html.includes('<table>'));assert(html.includes('<code'));assert(html.includes('&lt;script&gt;'));assert(!html.includes('<script>'));assert(!html.includes('href="javascript:'));assert(!html.includes('src="https://'));assert(html.includes('data-archive-source="https://example.org/photo.jpg"'));
+(async()=>{
+ const requests=[];
+ const fetcher=async(url,options)=>{requests.push({url,options});return {ok:true,json:async()=>url.endsWith('/api/auth/session')?{accessToken:'VOTRE_ACCESSTOKEN'}:url.includes('/files/file-photo/download')?{download_url:'https://cdn.oaiusercontent.com/photo.jpg'}:data};};
+ const loaded=await history.load('https://chatgpt.com/c/test',{fetcher});assert.equal(loaded.records.length,1800);assert.equal(await loaded.resolveImage('file-service://file-photo'),'https://cdn.oaiusercontent.com/photo.jpg');assert.equal(await loaded.resolveImage('sediment://file_00ab'),'');assert(requests.some(r=>r.url.includes('/files/download/file_00ab?')));
+ assert(requests.every(r=>r.url.startsWith('https://chatgpt.com/')));assert.equal(requests[1].options.headers.Authorization,'Bearer VOTRE_ACCESSTOKEN');assert(!JSON.stringify(loaded.records).includes('VOTRE_ACCESSTOKEN'));loaded.dispose();
+ const unavailable=await history.load('https://chatgpt.com/c/test',{fetcher:async()=>({ok:false,status:403})});assert.equal(unavailable,null);
+ console.log('PASS : 1800 messages complets dans l’ordre, branche actuelle, début manquant, cycle, pièces jointes, Markdown sûr, session locale et recours en cas de refus.');
+})().catch(e=>{console.error(e);process.exit(1)});

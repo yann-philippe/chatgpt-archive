@@ -1,0 +1,67 @@
+CHATGPT ARCHIVE - PDF - V1.5
+
+MISE À JOUR RAPIDE
+Décompresser le ZIP et remplacer les fichiers dans le dossier déjà chargé par Chrome. Dans chrome://extensions, cliquer Recharger pour ChatGPT Archive, puis recharger l’onglet ChatGPT.
+
+INSTALLATION DANS UN NOUVEAU DOSSIER
+1. Supprimer l’ancienne extension dans chrome://extensions.
+2. Décompresser ce ZIP dans un dossier permanent.
+3. Activer le Mode développeur dans chrome://extensions.
+4. « Charger l’extension non empaquetée » : sélectionner le dossier contenant manifest.json.
+5. Recharger l’onglet ChatGPT avant de relancer l’export.
+
+EXPORT PDF
+1. Ouvrir la conversation et attendre la fin de la réponse en cours.
+2. Cliquer sur l’extension puis « Préparer le PDF ».
+3. L’accès optionnel aux hébergeurs HTTPS permet de récupérer davantage d’images. En cas de refus, les images accessibles depuis la page sont quand même essayées.
+4. Garder l’onglet ouvert sans naviguer, modifier la conversation ou changer de branche.
+5. L’extension essaie de lire l’historique de la branche courante depuis la session ouverte. Si ce chemin n’est pas disponible, elle remonte progressivement au début puis parcourt la conversation jusqu’à la fin en conservant les messages au fil du défilement. Cette étape peut prendre plusieurs minutes.
+6. Vérifier le nombre de messages et les extraits du premier et du dernier dans l’aperçu. En mode défilement, vérifier les avertissements de collecte.
+7. Cliquer « Enregistrer le PDF ». Destination : « Enregistrer au format PDF ». Papier A4 ; désactiver en-têtes et pieds de page ; Enregistrer.
+8. Fermer l’aperçu pour retrouver la conversation.
+
+Le PDF utilise l’impression native de Chrome : texte sélectionnable, tableaux, blocs de code, pagination et images récupérées. Aucun HTML à télécharger au préalable.
+
+CORRECTIONS V1.5
+- Images envoyées par l’utilisateur (file-service://file-…) : l’identifiant était mal lu (« file-service »), toutes ces images échouaient en mode historique. Corrigé.
+- Double cadre autour de chaque message dans le PDF (article ChatGPT imbriqué dans l’article d’export). Corrigé.
+- Citations web : marqueurs internes invisibles ou 【…†source】 remplacés par le lien de la source, ou supprimés.
+- Messages de raisonnement (thoughts, reasoning_recap) exclus.
+- Texte utilisateur reproduit tel quel (plus d’interprétation Markdown des * ou `).
+- Comptes Team / Edu / Enterprise : en-tête d’espace de travail envoyé pour la lecture de l’historique.
+- Si la lecture de l’historique échoue, la raison (ex. HTTP 401) est affichée et notée dans le bilan.
+- Images d’hébergeurs : essai sans cookie (CORS), puis avec, puis via l’extension.
+- Mode défilement : les messages inchangés ne sont plus reclonés à chaque mutation (conversations longues plus fluides).
+- Popup : l’export démarre sans attendre la réponse à la demande d’accès aux hébergeurs ; un refus n’interrompt plus rien.
+- Chrome 116 minimum déclaré.
+
+CORRECTIONS V1.4 - CONVERSATIONS LONGUES
+- Lecture de la branche courante depuis la session ouverte lorsque le format d’historique est reconnu et que la chaîne des messages remonte à sa racine.
+- La lecture de l’historique utilise des accès internes du site, pas une API publique garantie. Si elle est refusée ou si le format change, l’extension revient au parcours de la page.
+- Recherche du bon conteneur de défilement, y compris lorsqu’il est à l’intérieur de la zone principale de la page.
+- Remontée progressive puis lecture vers le bas, avec attente du chargement à chaque extrémité.
+- Conservation des fenêtres successives, même lorsque les anciens messages sont retirés du DOM. Fusion des zones qui se recouvrent pour conserver l’ordre sans supprimer les réponses répétées.
+- Les libellés génériques tels que « assistant-message » ne servent plus d’identifiant unique : ils ne doivent pas écraser les autres messages.
+- Premier/dernier message et bilan de collecte visibles dans l’aperçu et dans le PDF.
+- Signalement des extrémités non atteintes, des trous dans les numéros de tour et des raccords sans recouvrement.
+
+IMAGES
+Les pictogrammes PDF/Word/Acrobat sont retirés ; les noms des pièces jointes restent visibles. Les photos gardent une largeur adaptée à la page. Les images du contenu sont intégrées dans le PDF si leur adresse ou leur fichier associé est récupérable. Une image non récupérée est remplacée par une mention explicite. Les cartes PDF/Word ne sont pas des photos : leur contenu interne n’est pas extrait.
+
+PORTÉE ET LIMITES
+La branche courante est exportée ; les réponses alternatives ne sont pas ajoutées. Les vidéos, fichiers autres que les images et widgets interactifs ne sont pas reproduits. Les formules peuvent rester en texte. Dans la lecture d’historique, le Markdown est reconstruit : l’apparence peut différer de celle de la page. En mode défilement, l’exhaustivité dépend des messages effectivement rendus par ChatGPT ; les numéros et extraits du bilan permettent de contrôler le résultat. Certaines images intégrées dans un widget peuvent ne pas être détectées. Les images expirées ou non accessibles dans la session peuvent manquer.
+
+CONFIDENTIALITÉ
+Aucun serveur de l’extension. L’historique est lu depuis l’origine ChatGPT de l’onglet et les images depuis leurs hébergeurs existants. Le jeton de session, si nécessaire, est utilisé temporairement uniquement pour les requêtes vers ChatGPT. Il n’est pas enregistré, envoyé aux hébergeurs d’images ou inclus dans le PDF.
+
+VALIDATION
+Tests automatisés sur données simulées : historique de 1800 messages ; fenêtres virtualisées de 1200 messages ; réponse « Oui » répétée ; chargement de messages anciens ; sélection du conteneur descendant ; ordre chronologique ; détection des limites ; images, icônes et Markdown sûr.
+V1.5 : test de bout en bout dans Chromium avec l’extension chargée sur une page ChatGPT simulée (mode historique 40 messages avec photo, tableau, code, citation ; mode défilement 120 tours virtualisés avec image). Pas de test sur un compte ChatGPT réel. Vérifier les premier et dernier messages sur votre conversation.
+Pour relancer les tests depuis le dossier de l’extension :
+node tests/history.test.cjs
+node tests/history-v15.test.cjs
+node tests/collector.test.cjs
+node tests/media.test.cjs
+
+DÉPENDANCE
+Marked v17.0.5 est inclus localement sous licence MIT. Sa licence figure dans vendor/marked-LICENSE.md.
